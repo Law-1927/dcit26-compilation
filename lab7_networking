@@ -1,1 +1,455 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Lab 7 - Networking',
+      theme: ThemeData(
+        primarySwatch: Colors.green,
+      ),
+      home: const HomeScreen(),
+    );
+  }
+}
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  Map<String, dynamic>? user;
+  bool isLoading = true;
+  String errorMessage = '';
+
+  @override
+  void initState() {
+    super.initState();
+    fetchUser();
+  }
+
+  Future<void> fetchUser() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = '';
+    });
+
+    try {
+      final response = await http.get(
+        Uri.parse('https://randomuser.me/api/'),
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception('Failed to load user');
+      }
+
+      final data = jsonDecode(response.body)
+          as Map<String, dynamic>;
+
+      final results = data['results'] as List<dynamic>?;
+
+      if (results == null || results.isEmpty) {
+        throw const FormatException('No user data returned');
+      }
+
+      final newUser = results.first as Map<String, dynamic>;
+
+      if (!mounted) return;
+
+      setState(() {
+        user = newUser;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = 'Unable to load user. Check your internet connection.';
+        isLoading = false;
+      });
+    }
+  }
+
+  String getName(Map<String, dynamic> data) {
+    final name = data['name'] ?? {};
+
+    return '${name['title'] ?? ''} '
+        '${name['first'] ?? ''} '
+        '${name['last'] ?? ''}'.trim();
+  }
+
+  Widget userImage(String imageUrl, {double size = 120}) {
+    return ClipOval(
+      child: Image.network(
+        imageUrl,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+
+          return SizedBox(
+            width: size,
+            height: size,
+            child: const Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            width: size,
+            height: size,
+            color: Colors.green.shade100,
+            child: const Icon(
+              Icons.person,
+              size: 60,
+              color: Colors.green,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Random User',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: Colors.green.shade800,
+      ),
+
+      body: Center(
+        child: isLoading
+            ? const CircularProgressIndicator()
+            : errorMessage.isNotEmpty
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.wifi_off,
+                        size: 65,
+                        color: Colors.red,
+                      ),
+                      const SizedBox(height: 15),
+                      Text(
+                        errorMessage,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 15),
+                      ElevatedButton(
+                        onPressed: fetchUser,
+                        child: const Text('RETRY'),
+                      ),
+                    ],
+                  )
+                : user == null
+                    ? const Text('No user available')
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      ProfileScreen(user: user!),
+                                ),
+                              );
+                            },
+                            child: userImage(
+                              user!['picture']['large'] ?? '',
+                              size: 150,
+                            ),
+                          ),
+
+                          const SizedBox(height: 20),
+
+                          Text(
+                            getName(user!),
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+
+                          const SizedBox(height: 😎,
+
+                          const Text(
+                            'Generated sample user',
+                            style: TextStyle(
+                              color: Colors.grey,
+                            ),
+                          ),
+
+                          const SizedBox(height: 25),
+
+                          SizedBox(
+                            width: 200,
+                            child: ElevatedButton(
+                              onPressed: fetchUser,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.green.shade800,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.all(15),
+                              ),
+                              child: const Text('NEW USER'),
+                            ),
+                          ),
+
+                          const SizedBox(height: 10),
+
+                          const Text(
+                            'Tap the picture to view profile',
+                            style: TextStyle(
+                              color: Colors.grey,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+      ),
+    );
+  }
+}
+
+// PROFILE SCREEN
+
+class ProfileScreen extends StatelessWidget {
+  final Map<String, dynamic> user;
+
+  const ProfileScreen({
+    super.key,
+    required this.user,
+  });
+
+  String getValue(dynamic value) {
+    if (value == null || value.toString().isEmpty) {
+      return 'Not available';
+    }
+    return value.toString();
+  }
+
+  String getName() {
+    final name = user['name'] ?? {};
+
+    return '${name['title'] ?? ''} '
+        '${name['first'] ?? ''} '
+        '${name['last'] ?? ''}'.trim();
+  }
+
+  String getLocation() {
+    final location = user['location'] ?? {};
+    final street = location['street'] ?? {};
+    final timezone = location['timezone'] ?? {};
+
+    return '''
+Street: ${getValue(street['number'])} ${getValue(street['name'])}
+City: ${getValue(location['city'])}
+State: ${getValue(location['state'])}
+Country: ${getValue(location['country'])}
+Postcode: ${getValue(location['postcode'])}
+Timezone: ${getValue(timezone['description'])}
+''';
+  }
+
+  String getDate(dynamic value) {
+    if (value == null) return 'Not available';
+
+    try {
+      final date = DateTime.parse(value['date']);
+      return '${date.month}/${date.day}/${date.year}';
+    } catch (e) {
+      return 'Not available';
+    }
+  }
+
+  Widget profileItem(String title, String value) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.green.shade50,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.green.shade900,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final location = user['location'] ?? {};
+    final street = location['street'] ?? {};
+    final login = user['login'] ?? {};
+    final dob = user['dob'] ?? {};
+    final registered = user['registered'] ?? {};
+    final id = user['id'] ?? {};
+    final picture = user['picture'] ?? {};
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Profile',
+          style: TextStyle(color: Colors.white),
+        ),
+        backgroundColor: Colors.green.shade800,
+      ),
+
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          children: [
+            Center(
+              child: ClipOval(
+                child: Image.network(
+                  getValue(picture['large']),
+                  width: 130,
+                  height: 130,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, progress) {
+                    if (progress == null) return child;
+                    return const SizedBox(
+                      width: 130,
+                      height: 130,
+                      child: Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: 130,
+                      height: 130,
+                      color: Colors.green.shade100,
+                      child: const Icon(
+                        Icons.person,
+                        size: 70,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            Text(
+              getName(),
+              style: const TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+
+            const Text(
+              'Generated Sample Profile',
+              style: TextStyle(color: Colors.grey),
+            ),
+
+            const SizedBox(height: 20),
+
+            profileItem('Full Name', getName()),
+
+            profileItem(
+              'Gender',
+              getValue(user['gender']),
+            ),
+
+            profileItem(
+              'Location Details',
+              getLocation(),
+            ),
+
+            profileItem(
+              'Email',
+              getValue(user['email']),
+            ),
+
+            profileItem(
+              'Date of Birth',
+              '${getDate(dob)} | Age: ${getValue(dob['age'])}',
+            ),
+
+            profileItem(
+              'Registration Date',
+              '${getDate(registered)} | Age: ${getValue(registered['age'])} years',
+            ),
+
+            profileItem(
+              'Phone',
+              getValue(user['phone']),
+            ),
+
+            profileItem(
+              'Cell',
+              getValue(user['cell']),
+            ),
+
+            profileItem(
+              'ID Name',
+              getValue(id['name']),
+            ),
+
+            profileItem(
+              'ID Value',
+              getValue(id['value']),
+            ),
+
+            profileItem(
+              'Nationality',
+              getValue(user['nat']),
+            ),
+
+            profileItem(
+              'Login Username',
+              getValue(login['username']),
+            ),
+
+            profileItem(
+              'UUID',
+              getValue(login['uuid']),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
