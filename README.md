@@ -1,4 +1,4 @@
-﻿  # DCIT 26 – Flutter Laboratory Compilation
+  # DCIT 26 – Flutter Laboratory Compilation
 
 **Course:** DCIT 26 – Application Development and Emerging Technologies
 **School:** Cavite State University – Don Severino de las Alas Campus, Indang, Cavite
